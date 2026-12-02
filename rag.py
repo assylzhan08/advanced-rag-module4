@@ -150,7 +150,7 @@ if __name__ == "__main__":
     question = " ".join(sys.argv[1:]) or "Is it better to pay off my mortgage early or invest?"
     corpus, _, _ = load_dataset()
     print(f"\nQuestion: {question}")
-    for name in ("bm25", "hybrid_rerank"):
+    for name in ("bm25", "dense"):
         print(f"\n=== {name} - top 3 ===")
         for i, d in enumerate(build_system(name, corpus).search(question, k=3), 1):
             print(f"{i}. [doc {d}] {corpus[d][:220].replace(chr(10), ' ')}...")
