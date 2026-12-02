@@ -133,4 +133,37 @@ Vs previous iteration (`hybrid`): +3.7% -> meaningful improvement.
 **Acceptance (>= +30% on the primary metric, beyond fluctuation): PASSED.**
 Even the lower bound of the 95% CI is above +30%, so the gain is clearly beyond normal fluctuation.
 
+## 6. Conclusions and analysis
+
+| Iteration | MRR@10 clean | Δ vs baseline | MRR@10 typos | Drop under typos | p95 latency |
+|---|---|---|---|---|---|
+| v0 BM25 (baseline) | 0.439 | — | 0.389 | −11.4% | 52.1 ms |
+| **v1 Dense** | **0.629** | **+43.1%** | 0.534 | −15.1% | **14.8 ms** |
+| v2 Hybrid (RRF) | 0.583 | +32.8% | 0.528 | −9.4% | — |
+| v3 Hybrid + re-rank | 0.605 | +37.8% | 0.547 | −9.6% | 1083.8 ms |
+
+**Selected system: Iteration 1 (dense embeddings).** It is the best on the primary metric (+43.1%,
+95% CI +33.5% .. +53.7%, so the lower bound is still above the +30% target). It is also 3.5× faster
+than the baseline at p95, so it improves quality without hurting the user experience.
+
+**Why Iteration 2 (hybrid) did not help (−7% vs v1):** RRF gives equal weight to both retrievers.
+BM25 is much weaker on this dataset (vocabulary mismatch), so its wrong documents get boosted into
+the top ranks and push correct dense results down. Fusion only helps when both retrievers are of
+similar quality, or when the weaker one gets a lower weight.
+
+**Why Iteration 3 (re-ranking) did not beat v1 (−3.8% vs v1, +3.8% vs v2):**
+1. It re-ranks candidates from the hybrid retriever, which is a weaker candidate pool than dense alone.
+2. The cross-encoder (`ms-marco-MiniLM-L-6-v2`) was trained on web search queries, not finance forum
+   answers (domain mismatch).
+3. Documents are cut to 256 tokens, and long FiQA answers lose part of their content.
+4. Its p95 latency of 1083.8 ms breaks the 500 ms guardrail on CPU.
+On the positive side, v3 is the most robust to typos (best MRR@10 under typos: 0.547, smallest drop).
+
+**Hypothesis check:** vocabulary mismatch was confirmed as the main failure of keyword FTS (+43%
+from semantic matching). The idea that dense search is more typo-tolerant was only partly confirmed:
+dense stays far ahead under typos (+37.3% vs BM25 with typos), but its relative drop (−15.1%) is
+larger than BM25's (−11.4%).
+
+**Possible next iterations:** re-rank dense-only candidates; weighted RRF (e.g. 0.3 BM25 / 0.7 dense);
+a finance-tuned or larger embedding model; spelling correction of queries before retrieval.
 
